@@ -1,8 +1,9 @@
 services:
   fanart-provider:
-    # :latest follows the newest tagged release. Until the first release
-    # exists, use :dev, the development stream, which can break.
+    # :latest follows the newest tagged release.
+    # Pin to an exact version in production, e.g. ghcr.io/o51r15/fanart-provider:1.0.0
     # Note the image tags carry no "v" prefix even though the git tags do.
+    # :dev is the development stream and will break.
     image: ghcr.io/o51r15/fanart-provider:latest
     container_name: fanart-provider
     restart: unless-stopped

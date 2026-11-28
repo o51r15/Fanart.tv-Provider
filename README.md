@@ -17,8 +17,6 @@ Adds fanart.tv posters, backgrounds, clear logos and banners to the artwork Plex
 
 ---
 
-> **Early days.** This is new and still being tested against a live Plex server. There's no tagged release yet, only `:dev`.
-
 ## This one is set up differently
 
 My other providers ([TheTVDB-Provider](https://github.com/o51r15/TheTVDB-Provider), [TVmaze-Provider](https://github.com/o51r15/TVmaze-Provider)) are primary providers. You make an agent, set the provider as Primary, and it supplies everything.
@@ -61,8 +59,6 @@ echo 'TZ=America/New_York' >> .env
 docker compose up -d
 ```
 
-Until there's a release, change the image in the compose file to `ghcr.io/o51r15/fanart-provider:dev`.
-
 Check it: **http://your-server:8083/check?tvdb=78874** asks fanart.tv for Firefly's art and lists what it found. If that answers with counts, your key works.
 
 To update: `docker compose pull && docker compose up -d`
@@ -74,7 +70,7 @@ To update: `docker compose pull && docker compose up -d`
 ```yaml
 services:
   fanart-provider:
-    image: ghcr.io/o51r15/fanart-provider:latest   # :dev until the first release
+    image: ghcr.io/o51r15/fanart-provider:latest   # or pin a version, e.g. :1.0.0
     container_name: fanart-provider
     restart: unless-stopped
     ports:

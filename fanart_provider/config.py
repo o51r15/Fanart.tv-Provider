@@ -72,7 +72,7 @@ class Config(object):
                     'fanart.tv TV Artwork (additional provider only)')
     movie_title = _str('FANART_MOVIE_TITLE',
                        'fanart.tv Movie Artwork (additional provider only)')
-    version = _str('FANART_VERSION', '0.1.0')
+    version = _str('FANART_VERSION', '1.0.0')
 
     # --- artwork ---
     # Languages to keep, in order of preference. '00' is fanart.tv's code
