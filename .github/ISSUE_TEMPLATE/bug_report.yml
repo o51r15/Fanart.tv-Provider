@@ -1,0 +1,65 @@
+name: Bug report
+description: Artwork missing, wrong, or not showing up in Plex
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing: hit `/health` and `/check?tvdb=<id>` (or `/check?movie=<id>`)
+        on your deployment. If `/check` shows art but Plex doesn't, the problem is
+        usually the agent setup or the id Plex sent, and the container log shows
+        the match request.
+
+        **Do not paste your `FANART_API_KEY` or `FANART_CLIENT_KEY` anywhere in this issue.**
+
+  - type: input
+    id: version
+    attributes:
+      label: Image tag or commit
+      placeholder: "ghcr.io/o51r15/fanart-provider:dev, or a commit sha"
+    validations:
+      required: true
+
+  - type: input
+    id: pms
+    attributes:
+      label: Plex Media Server version
+      placeholder: "1.43.5.11079"
+    validations:
+      required: true
+
+  - type: input
+    id: primary
+    attributes:
+      label: Primary provider in the agent
+      placeholder: "TheTVDB-Provider, Plex Series, TVmaze-Provider..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened
+      placeholder: |
+        Show: Firefly (tvdb 78874)
+        Expected fanart.tv posters in Edit > Poster; only the primary's showed.
+    validations:
+      required: true
+
+  - type: textarea
+    id: check
+    attributes:
+      label: /check output
+      render: json
+
+  - type: textarea
+    id: health
+    attributes:
+      label: /health output
+      render: json
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Container logs around the failure (the "match request" lines help most)
+      render: shell

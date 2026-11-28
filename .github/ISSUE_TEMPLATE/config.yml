@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: fanart.tv API keys
+    url: https://fanart.tv/get-an-api-key/
+    about: Keys and accounts are fanart.tv's, not this project's
+  - name: Missing or wrong artwork on fanart.tv itself
+    url: https://fanart.tv/
+    about: The art comes from the fanart.tv community. Upload or fix it there

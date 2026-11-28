@@ -1,0 +1,15 @@
+services:
+  fanart-provider:
+    # :latest follows the newest tagged release. Until the first release
+    # exists, use :dev, the development stream, which can break.
+    # Note the image tags carry no "v" prefix even though the git tags do.
+    image: ghcr.io/o51r15/fanart-provider:latest
+    container_name: fanart-provider
+    restart: unless-stopped
+    ports:
+      # 8083, so this runs alongside other providers on 8080 to 8082.
+      - "8083:8083"
+    environment:
+      - TZ=America/New_York
+    env_file:
+      - .env
