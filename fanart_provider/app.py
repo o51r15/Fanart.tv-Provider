@@ -15,7 +15,7 @@ import logging
 from flask import Flask, jsonify, request
 
 from .config import config
-from . import fanart, images, provider
+from . import fanart, images, lookup, provider
 
 
 def create_app():
@@ -46,7 +46,10 @@ def create_app():
             'languages': config.languages,
             'logHints': config.log_hints,
             'cache': fanart.cache_stats(),
-            'check': '/check?tvdb=<id> or /check?movie=<tmdb or imdb id>',
+            'tvmazeLookup': dict(lookup.stats(),
+                                 enabled=config.tvmaze_lookup),
+            'check': '/check?tvdb=<id>, /check?imdb=<show tt id> or '
+                     '/check?movie=<tmdb or imdb id>',
             'attribution': 'Artwork from fanart.tv (https://fanart.tv)',
         })
 
@@ -56,6 +59,17 @@ def create_app():
         lang = request.args.get('lang')
         tvdb_id = (request.args.get('tvdb') or '').strip()
         movie_id = (request.args.get('movie') or '').strip()
+        imdb_id = (request.args.get('imdb') or '').strip()
+        if imdb_id and not tvdb_id:
+            # A show's IMDb id, turned into its TheTVDB id the way a match is.
+            tvdb_id = lookup.tvdb_for_imdb(imdb_id)
+            if tvdb_id is None:
+                return jsonify({'status': 'error',
+                                'error': 'TVmaze did not answer'}), 503
+            if not tvdb_id:
+                return jsonify({'status': 'error',
+                                'error': 'no TheTVDB id for %s' % imdb_id}
+                               ), 404
         if tvdb_id.isdigit():
             data = fanart.tv(tvdb_id)
             if data is None:
@@ -65,6 +79,7 @@ def create_app():
             seasons = {n: len(images.season_images(data, n, lang))
                        for n in images.season_numbers(data)}
             return jsonify({'status': 'ok', 'name': data.get('name'),
+                            'tvdb': tvdb_id,
                             'counts': _counts(show), 'seasons': seasons,
                             'first': {t: next(i['url'] for i in show
                                               if i['type'] == t)
@@ -81,7 +96,8 @@ def create_app():
                                               if i['type'] == t)
                                       for t in _counts(art)}})
         return jsonify({'status': 'error',
-                        'error': 'pass ?tvdb=<id> or ?movie=<id>'}), 400
+                        'error': 'pass ?tvdb=<id>, ?imdb=<id> or '
+                                 '?movie=<id>'}), 400
 
     @app.errorhandler(404)
     def not_found(err):

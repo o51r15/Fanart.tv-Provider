@@ -5,7 +5,8 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 os.environ.setdefault('FANART_API_KEY', 'test')
 
-from fanart_provider import create_app, fanart, ids, images  # noqa: E402
+from fanart_provider import create_app, fanart, ids, images, lookup  # noqa: E402,E501
+from fanart_provider.config import config  # noqa: E402
 
 TV = {
     'name': 'Firefly', 'thetvdb_id': '78874',
@@ -21,6 +22,9 @@ TV = {
     'hdtvlogo': [{'id': '6', 'url': 'https://a/hd.png', 'lang': 'en'}],
     'clearlogo': [{'id': '7', 'url': 'https://a/sd.png', 'lang': 'en'}],
     'clearart': [{'id': '8', 'url': 'https://a/ca.png', 'lang': 'en'}],
+    'tvbanner': [{'id': '11', 'url': 'https://a/bn.jpg', 'lang': 'en'}],
+    'seasonbanner': [{'id': '12', 'url': 'https://a/sb3.jpg', 'lang': 'en',
+                      'season': '3'}],
     'seasonposter': [
         {'id': '9', 'url': 'https://a/s1.jpg', 'lang': 'en', 'season': '1'},
         {'id': '10', 'url': 'https://a/sall.jpg', 'lang': 'en',
@@ -59,6 +63,18 @@ class Ids(unittest.TestCase):
         self.assertEqual(ids.find_ids({'filename': 'x [imdbid-tt123].mkv'}),
                          {'imdb': 'tt123'})
 
+    def test_hama_and_bare_tvdb(self):
+        # HAMA libraries carry tvdb-N, and tvdb2- to tvdb4- for its
+        # alternate numberings. All of them name the same TheTVDB series.
+        for guid in ('com.plexapp.agents.hama://tvdb-78874',
+                     'com.plexapp.agents.hama://tvdb3-78874?lang=en',
+                     'tvdb-78874'):
+            self.assertEqual(ids.find_ids({'guid': guid}),
+                             {'tvdb': '78874'}, guid)
+        # HAMA's anidb ids are not TheTVDB ids.
+        self.assertEqual(ids.find_ids(
+            {'guid': 'com.plexapp.agents.hama://anidb-123'}), {})
+
     def test_title_alone_is_nothing(self):
         self.assertEqual(ids.find_ids({'title': 'Firefly', 'year': 2002}),
                          {})
@@ -76,6 +92,13 @@ class Images(unittest.TestCase):
         self.assertEqual(logos, ['https://a/hd.png', 'https://a/sd.png'])
         self.assertFalse(any('ca.png' in i['url'] for i in art))
 
+    def test_no_banners(self):
+        # Plex drops banners from providers, so none are sent, and a
+        # season with only a banner is not offered as a season.
+        art = images.show_images(TV) + images.season_images(TV, 3)
+        self.assertFalse(any(i['type'] == 'banner' for i in art))
+        self.assertNotIn(3, images.season_numbers(TV))
+
     def test_plex_language_first(self):
         art = images.show_images(TV, 'de-DE')
         self.assertEqual(art[0]['url'], 'https://a/p-de.jpg')
@@ -85,6 +108,72 @@ class Images(unittest.TestCase):
         self.assertEqual([i['url'] for i in images.season_images(TV, 1)],
                          ['https://a/s1.jpg'])
         self.assertEqual(images.season_images(TV, 2), [])
+
+
+class FakeResponse(object):
+    def __init__(self, status, body=None):
+        self.status_code = status
+        self._body = body
+
+    def json(self):
+        if self._body is None:
+            raise ValueError('no body')
+        return self._body
+
+
+class Lookup(unittest.TestCase):
+    """lookup.py against a fake TVmaze."""
+
+    def setUp(self):
+        self.answers = []
+        self.asked = []
+
+        def fake_get(url, params=None, **kw):
+            self.asked.append(params.get('imdb'))
+            return self.answers.pop(0)
+        self._orig_get = lookup._session.get
+        lookup._session.get = fake_get
+        self._orig_sleep = lookup.time.sleep
+        lookup.time.sleep = lambda s: None
+        lookup._cache.clear()
+        lookup._calls.clear()
+
+    def tearDown(self):
+        lookup._session.get = self._orig_get
+        lookup.time.sleep = self._orig_sleep
+
+    def test_found_and_cached(self):
+        self.answers = [FakeResponse(200, {'id': 180, 'externals': {
+            'imdb': 'tt0303461', 'thetvdb': 78874}})]
+        self.assertEqual(lookup.tvdb_for_imdb('tt0303461'), '78874')
+        self.assertEqual(lookup.tvdb_for_imdb('TT0303461'), '78874')
+        self.assertEqual(self.asked, ['tt0303461'])
+
+    def test_unknown_show_is_remembered(self):
+        self.answers = [FakeResponse(404)]
+        self.assertEqual(lookup.tvdb_for_imdb('tt0000001'), '')
+        self.assertEqual(lookup.tvdb_for_imdb('tt0000001'), '')
+        self.assertEqual(len(self.asked), 1)
+
+    def test_show_without_a_tvdb_id(self):
+        self.answers = [FakeResponse(200, {'id': 1, 'externals': {
+            'thetvdb': None}})]
+        self.assertEqual(lookup.tvdb_for_imdb('tt0000002'), '')
+
+    def test_429_is_waited_out(self):
+        self.answers = [FakeResponse(429), FakeResponse(200, {
+            'externals': {'thetvdb': 5}})]
+        self.assertEqual(lookup.tvdb_for_imdb('tt0000003'), '5')
+
+    def test_a_failure_is_not_cached(self):
+        self.answers = [FakeResponse(503)] * (config.retries + 1) + [
+            FakeResponse(200, {'externals': {'thetvdb': 6}})]
+        self.assertIsNone(lookup.tvdb_for_imdb('tt0000004'))
+        self.assertEqual(lookup.tvdb_for_imdb('tt0000004'), '6')
+
+    def test_not_an_imdb_id(self):
+        self.assertEqual(lookup.tvdb_for_imdb('12345'), '')
+        self.assertEqual(self.asked, [])
 
 
 class Routes(unittest.TestCase):
@@ -100,10 +189,19 @@ class Routes(unittest.TestCase):
             return fanart.NOT_FOUND
         self._orig = fanart._get
         fanart._get = fake
+
+        self.lookups = []
+
+        def fake_lookup(imdb_id):
+            self.lookups.append(imdb_id)
+            return {'tt0303461': '78874', 'tt0000001': ''}.get(imdb_id)
+        self._orig_lookup = lookup.tvdb_for_imdb
+        lookup.tvdb_for_imdb = fake_lookup
         self.c = create_app().test_client()
 
     def tearDown(self):
         fanart._get = self._orig
+        lookup.tvdb_for_imdb = self._orig_lookup
 
     def match(self, prefix, body):
         r = self.c.post(prefix + '/library/metadata/matches', json=body)
@@ -134,6 +232,34 @@ class Routes(unittest.TestCase):
             'type': 3, 'index': 1,
             'parentGuid': 'tv.plex.agents.custom.tvdb://show/show-78874'})
         self.assertEqual(season[0]['ratingKey'], 'tv-78874-s1')
+
+    def test_imdb_show_and_season_go_through_tvmaze(self):
+        # What Plex sent for almost every show in a live library: only the
+        # IMDb id, on the show and as the season's parentGuid.
+        show = self.match('/fanart/tv', {'type': 2, 'title': 'Firefly',
+                                         'guid': 'imdb://tt0303461'})
+        self.assertEqual(show[0]['ratingKey'], 'tv-78874')
+        season = self.match('/fanart/tv', {'type': 3, 'index': 1,
+                                           'parentGuid': 'imdb://tt0303461'})
+        self.assertEqual(season[0]['ratingKey'], 'tv-78874-s1')
+        self.assertEqual(self.lookups, ['tt0303461', 'tt0303461'])
+
+    def test_tvdb_id_skips_the_lookup(self):
+        self.match('/fanart/tv', {'type': 3, 'index': 1,
+                                  'guid': 'imdb://tt0303461',
+                                  'parentGuid': 'tv.plex.agents.custom.tvdb'
+                                                '://show/show-78874'})
+        self.assertEqual(self.lookups, [])
+
+    def test_imdb_lookup_misses_and_failures_give_no_match(self):
+        for imdb_id in ('tt0000001', 'tt9999999'):
+            self.assertEqual(self.match('/fanart/tv', {
+                'type': 2, 'guid': 'imdb://%s' % imdb_id}), [])
+        self.assertEqual(self.calls, [])
+
+    def test_movies_never_use_the_lookup(self):
+        self.match('/fanart/movie', {'type': 1, 'guid': 'imdb://tt0379786'})
+        self.assertEqual(self.lookups, [])
 
     def test_episode_never_matches(self):
         self.assertEqual(self.match('/fanart/tv', {

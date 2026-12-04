@@ -23,6 +23,10 @@ _PATTERNS = (
                         r'themoviedb)://(\d+)', re.I)),
     ('imdb', re.compile(r'^(?:imdb|com\.plexapp\.agents\.imdb)://(tt\d+)',
                         re.I)),
+    # HAMA writes tvdb-, and tvdb2- to tvdb4- for its alternate numbering;
+    # a bare tvdb-N turns up too.
+    ('tvdb', re.compile(r'^(?:com\.plexapp\.agents\.hama://)?tvdb[2-4]?-'
+                        r'(\d+)', re.I)),
     # The TheTVDB-Provider's own guids carry the TVDB series id.
     ('tvdb', re.compile(r'tvdb[^:/]*://(?:show|season)/(?:show|season)-'
                         r'(\d+)', re.I)),

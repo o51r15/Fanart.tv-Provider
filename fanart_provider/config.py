@@ -63,6 +63,17 @@ class Config(object):
     negative_cache_ttl = _int('FANART_NEGATIVE_CACHE_TTL', 3600)
     cache_max_entries = _int('FANART_CACHE_MAX_ENTRIES', 5000)
 
+    # --- IMDb -> TheTVDB, through TVmaze ---
+    # Plex usually sends an IMDb id for a show, and fanart.tv only knows
+    # TheTVDB ids. TVmaze's lookup bridges them and needs no key.
+    tvmaze_lookup = _bool('FANART_TVMAZE_LOOKUP', True)
+    tvmaze_api_base = _str('FANART_TVMAZE_API_BASE',
+                           'https://api.tvmaze.com')
+    tvmaze_rate_limit = _int('FANART_TVMAZE_RATE_LIMIT', 20)
+    tvmaze_rate_window = _int('FANART_TVMAZE_RATE_WINDOW', 10)
+    lookup_cache_ttl = _int('FANART_LOOKUP_CACHE_TTL', 604800)
+    lookup_negative_ttl = _int('FANART_LOOKUP_NEGATIVE_TTL', 86400)
+
     # --- provider identity ---
     tv_identifier = _str('FANART_TV_IDENTIFIER',
                          'tv.plex.agents.custom.fanart.tv')
@@ -72,7 +83,7 @@ class Config(object):
                     'fanart.tv TV Artwork (additional provider only)')
     movie_title = _str('FANART_MOVIE_TITLE',
                        'fanart.tv Movie Artwork (additional provider only)')
-    version = _str('FANART_VERSION', '1.0.0')
+    version = _str('FANART_VERSION', '1.0.1')
 
     # --- artwork ---
     # Languages to keep, in order of preference. '00' is fanart.tv's code
@@ -82,7 +93,6 @@ class Config(object):
     textless_backgrounds = _bool('FANART_TEXTLESS_BACKGROUNDS', True)
     # Most images returned per type. 0 means no limit.
     max_per_type = _int('FANART_MAX_PER_TYPE', 20)
-    include_banners = _bool('FANART_INCLUDE_BANNERS', True)
 
     # --- service ---
     # Log every match request Plex sends, at INFO. On by default while

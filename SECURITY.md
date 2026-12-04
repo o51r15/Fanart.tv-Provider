@@ -29,6 +29,8 @@ separate deployment directory, so a stray `git add` cannot reach it.
 
 ## Scope
 
-This service makes outbound HTTPS calls to fanart.tv only. It does not read
+This service makes outbound HTTPS calls to fanart.tv, and to TVmaze to turn a
+show's IMDb id into its TheTVDB id (no key or account involved; turn it off
+with `FANART_TVMAZE_LOOKUP=false`). It does not read
 your media files, does not write to your library, and stores nothing on disk.
 The cache is in process memory and is lost on restart.

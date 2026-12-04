@@ -4,6 +4,10 @@ They are separate because Plex only stacks providers that handle the same
 item types. The TV one declares show, season and episode so it can sit
 under a TV provider like TheTVDB-Provider; the movie one declares movie.
 
+Plex usually sends a show's IMDb id rather than its TheTVDB id, so for
+shows and seasons an IMDb id is turned into a TheTVDB id through TVmaze
+(see lookup.py).
+
 Keys:
 
     tv-<tvdb id>              a show
@@ -18,7 +22,7 @@ import re
 from flask import Blueprint, jsonify, request
 
 from .config import config
-from . import fanart, ids, images
+from . import fanart, ids, images, lookup
 
 log = logging.getLogger(__name__)
 
@@ -141,6 +145,12 @@ def make_tv_provider():
         found = ids.find_ids(hints, identifier)
         log_match(name, hints, found)
         tvdb_id = found.get('tvdb')
+        if not tvdb_id and found.get('imdb') and mtype in (SHOW, SEASON):
+            # Plex usually sends a show's IMDb id, which fanart.tv can't
+            # use. A failed lookup gives no match this time and is tried
+            # again on the next refresh; an error here could hold up the
+            # primary's match.
+            tvdb_id = lookup.tvdb_for_imdb(found['imdb'])
         if mtype not in (SHOW, SEASON) or not tvdb_id:
             # No TVDB id means no match. Title and year are not used on
             # purpose: see the README on why this is additional-only.
@@ -159,7 +169,7 @@ def make_tv_provider():
         item['score'] = 100
         return container([item], identifier)
 
-    def lookup(rating_key):
+    def load(rating_key):
         found = TV_KEY.match(rating_key or '')
         if not found:
             return None, None, None
@@ -168,7 +178,7 @@ def make_tv_provider():
 
     @bp.route('/library/metadata/<rating_key>', methods=['GET'])
     def metadata(rating_key):
-        tvdb_id, season_no, data = lookup(rating_key)
+        tvdb_id, season_no, data = load(rating_key)
         if not tvdb_id:
             return jsonify({'error': 'unrecognised rating key'}), 404
         if data is None:
@@ -188,7 +198,7 @@ def make_tv_provider():
 
     @bp.route('/library/metadata/<rating_key>/children', methods=['GET'])
     def children(rating_key):
-        tvdb_id, season_no, data = lookup(rating_key)
+        tvdb_id, season_no, data = load(rating_key)
         if not tvdb_id or season_no is not None or not data:
             return container([], identifier, total=0)
         seasons = [season_item(tvdb_id, n, data)
@@ -202,7 +212,7 @@ def make_tv_provider():
 
     @bp.route('/library/metadata/<rating_key>/images', methods=['GET'])
     def art(rating_key):
-        tvdb_id, season_no, data = lookup(rating_key)
+        tvdb_id, season_no, data = load(rating_key)
         out = []
         if tvdb_id and data:
             out = images.show_images(data, plex_language()) \
@@ -262,7 +272,7 @@ def make_movie_provider():
         item['score'] = 100
         return container([item], identifier)
 
-    def lookup(rating_key):
+    def load(rating_key):
         found = MOVIE_KEY.match(rating_key or '')
         if not found:
             return None, None
@@ -270,7 +280,7 @@ def make_movie_provider():
 
     @bp.route('/library/metadata/<rating_key>', methods=['GET'])
     def metadata(rating_key):
-        movie_id, data = lookup(rating_key)
+        movie_id, data = load(rating_key)
         if not movie_id:
             return jsonify({'error': 'unrecognised rating key'}), 404
         if data is None:
@@ -281,7 +291,7 @@ def make_movie_provider():
 
     @bp.route('/library/metadata/<rating_key>/images', methods=['GET'])
     def art(rating_key):
-        movie_id, data = lookup(rating_key)
+        movie_id, data = load(rating_key)
         out = images.movie_images(data, plex_language()) if data else []
         return container(out, identifier, field='Image')
 

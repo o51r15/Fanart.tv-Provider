@@ -4,7 +4,7 @@
 
 **fanart.tv artwork for Plex, as an additional provider in a custom metadata agent.**
 
-Adds fanart.tv posters, backgrounds, clear logos and banners to the artwork Plex already gets from your other providers (PMS 1.43.0 and later), using your own fanart.tv API key.
+Adds fanart.tv posters, backgrounds and clear logos to the artwork Plex already gets from your other providers (PMS 1.43.0 and later), using your own fanart.tv API key.
 
 [![GitHub last commit](https://img.shields.io/github/last-commit/o51r15/Fanart.tv-Provider)](https://github.com/o51r15/Fanart.tv-Provider)
 [![Build](https://img.shields.io/github/actions/workflow/status/o51r15/Fanart.tv-Provider/build.yml?label=build)](https://github.com/o51r15/Fanart.tv-Provider/actions)
@@ -27,16 +27,17 @@ Plex has no way for a provider to keep itself out of the Primary dropdown, so it
 
 ## What it does
 
-When Plex matches a show, season or movie, it sends each provider in the agent a match request. This provider looks in that request for an outside id: a `tvdb://`, `tmdb://` or `imdb://` guid, the older `com.plexapp.agents.thetvdb://` style, TheTVDB-Provider's own guids, or a `{tvdb-78874}` style tag in the folder or file name. If it finds one, it asks fanart.tv for that id's art and hands Plex the lot.
+When Plex matches a show, season or movie, it sends each provider in the agent a match request. This provider looks in that request for an outside id: a `tvdb://`, `tmdb://` or `imdb://` guid, the older `com.plexapp.agents.thetvdb://` style, HAMA's `tvdb-` ids, TheTVDB-Provider's own guids, or a `{tvdb-78874}` style tag in the folder or file name. If it finds one, it asks fanart.tv for that id's art and hands Plex the lot.
+
+fanart.tv only knows shows by their TheTVDB id, and Plex usually sends an additional provider the show's IMDb id instead. When that's all there is, the provider asks [TVmaze](https://www.tvmaze.com/api) which TheTVDB id goes with it. TVmaze's lookup is free and needs no key, and each answer is kept for a week. A show Plex only sends a TMDB id for gets nothing, because TVmaze can't look those up.
 
 | Plex slot | Shows | Seasons | Movies |
 |---|---|---|---|
 | Poster | tvposter | seasonposter | movieposter |
 | Background | showbackground | seasonthumb | moviebackground |
 | Clear logo | hdtvlogo, then clearlogo | | hdmovielogo, then movielogo |
-| Banner | tvbanner | seasonbanner | moviebanner |
 
-fanart.tv also has clear art, character art, disc art and landscape thumbs, but Plex has nowhere to put those, so they're left out. It has no episode art at all, so episodes are never matched.
+fanart.tv also has banners, clear art, character art, disc art and show and movie thumbs. Plex keeps none of those from a provider (it takes banners and then throws them away), so they're left out. fanart.tv has no episode art at all, so episodes are never matched.
 
 Images are ordered by your Plex language first, then English, then textless, and by fanart.tv likes within each language. Backgrounds put textless ones first, since text over a background rarely looks good.
 
@@ -70,7 +71,7 @@ To update: `docker compose pull && docker compose up -d`
 ```yaml
 services:
   fanart-provider:
-    image: ghcr.io/o51r15/fanart-provider:latest   # or pin a version, e.g. :1.0.0
+    image: ghcr.io/o51r15/fanart-provider:latest   # or pin a version, e.g. :1.0.1
     container_name: fanart-provider
     restart: unless-stopped
     ports:
@@ -132,7 +133,8 @@ Everything is an environment variable. The provider API has no settings page in 
 | `FANART_LANGUAGES` | `en,00` | Languages to prefer after Plex's own, in order. `00` is textless |
 | `FANART_TEXTLESS_BACKGROUNDS` | `true` | Put textless backgrounds first |
 | `FANART_MAX_PER_TYPE` | `20` | Most images handed to Plex per slot. `0` for no limit |
-| `FANART_INCLUDE_BANNERS` | `true` | Include banners |
+| `FANART_TVMAZE_LOOKUP` | `true` | Ask TVmaze for a show's TheTVDB id when Plex only sends its IMDb id. With `false`, those shows get no art |
+| `FANART_LOOKUP_CACHE_TTL` | `604800` | How long a TVmaze answer is kept, in seconds |
 | `FANART_CACHE_TTL` | `86400` | How long fanart.tv answers are kept, in seconds |
 | `FANART_NEGATIVE_CACHE_TTL` | `3600` | How long "no art for this id" is kept |
 | `FANART_LOG_HINTS` | `true` | Log every match request Plex sends, with the ids found |
@@ -144,7 +146,7 @@ There are two providers: `/fanart/tv` (shows, seasons and episodes) and `/fanart
 
 Keys are `tv-78874` for a show, `tv-78874-s1` for its first season, and `movie-16320` or `movie-tt0379786` for a movie.
 
-At the top level, `/health` reports the cache counters and whether a key is set (never the key), and `/check?tvdb=<id>` or `/check?movie=<tmdb or imdb id>` shows what the provider would hand Plex for that id.
+At the top level, `/health` reports the cache counters and whether a key is set (never the key), and `/check?tvdb=<id>`, `/check?imdb=<a show's IMDb id>` or `/check?movie=<tmdb or imdb id>` shows what the provider would hand Plex for that id. The `imdb` one goes through TVmaze the way a match does.
 
 ## Docker images
 
@@ -152,9 +154,9 @@ At the top level, `/health` reports the cache counters and whether a key is set 
 |---|---|---|
 | `ghcr.io/o51r15/fanart-provider:dev` | On every push to `main` | Yes, follows the latest commit |
 | `ghcr.io/o51r15/fanart-provider:latest` | On tagged releases | Yes, follows the newest release |
-| `ghcr.io/o51r15/fanart-provider:1.0.0` | For that release | No. Pin to this |
+| `ghcr.io/o51r15/fanart-provider:1.0.1` | For that release | No. Pin to this |
 
-Image tags have no `v` in front, even though git tags do: `git tag v1.0.0` builds `:1.0.0`. `:dev` is where changes land first and can break.
+Image tags have no `v` in front, even though git tags do: `git tag v1.0.1` builds `:1.0.1`. `:dev` is where changes land first and can break. Images are built for linux/amd64 and linux/arm64.
 
 ## Tests
 
@@ -162,7 +164,7 @@ Image tags have no `v` in front, even though git tags do: `git tag v1.0.0` build
 python3 tests/test_provider.py
 ```
 
-16 tests. fanart.tv is stubbed, so no key is needed. They cover finding ids in what Plex sends, refusing title-only matches, the artwork mapping and language order, and the routes.
+28 tests. fanart.tv and TVmaze are stubbed, so no key is needed. They cover finding ids in what Plex sends, the TVmaze lookup, refusing title-only matches, the artwork mapping and language order, and the routes.
 
 ## Requirements
 

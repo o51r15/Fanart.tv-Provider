@@ -3,14 +3,15 @@
 fanart.tv has more kinds of art than Plex has slots. What maps:
 
   shows   tvposter -> coverPoster, showbackground -> background,
-          hdtvlogo / clearlogo -> clearLogo, tvbanner -> banner
-  seasons seasonposter -> coverPoster, seasonbanner -> banner,
-          seasonthumb -> background
+          hdtvlogo / clearlogo -> clearLogo
+  seasons seasonposter -> coverPoster, seasonthumb -> background
   movies  movieposter -> coverPoster, moviebackground -> background,
-          hdmovielogo / movielogo -> clearLogo, moviebanner -> banner
+          hdmovielogo / movielogo -> clearLogo
 
-Clear art, character art, disc art and the landscape thumbs have nowhere
-to go in Plex and are left out. fanart.tv has no episode art at all.
+Banners are left out: Plex accepts them from a provider and then throws
+them away (found on the TVmaze provider). Clear art, character art, disc
+art and the landscape thumbs have nowhere to go in Plex either. fanart.tv
+has no episode art at all.
 """
 from .config import config
 
@@ -18,18 +19,15 @@ TV_SHOW = (
     ('coverPoster', ('tvposter',)),
     ('background', ('showbackground',)),
     ('clearLogo', ('hdtvlogo', 'clearlogo')),
-    ('banner', ('tvbanner',)),
 )
 TV_SEASON = (
     ('coverPoster', ('seasonposter',)),
-    ('banner', ('seasonbanner',)),
     ('background', ('seasonthumb',)),
 )
 MOVIE = (
     ('coverPoster', ('movieposter',)),
     ('background', ('moviebackground',)),
     ('clearLogo', ('hdmovielogo', 'movielogo')),
-    ('banner', ('moviebanner',)),
 )
 
 
@@ -79,8 +77,6 @@ def _pick(rows, prefs, textless_first=False):
 def _build(data, table, prefs, alt, season=None):
     out = []
     for plex_type, sources in table:
-        if plex_type == 'banner' and not config.include_banners:
-            continue
         chosen = []
         # Sources are listed best first (hdtvlogo before clearlogo), so
         # each source is ranked on its own and appended in that order.
@@ -124,7 +120,7 @@ def movie_images(data, plex_language=None):
 def season_numbers(data):
     """Season numbers fanart.tv has any season art for."""
     out = set()
-    for source in ('seasonposter', 'seasonbanner', 'seasonthumb'):
+    for source in ('seasonposter', 'seasonthumb'):
         for row in (data or {}).get(source) or []:
             value = str((row or {}).get('season', '')).strip()
             if value.isdigit():
