@@ -17,6 +17,14 @@ Adds fanart.tv posters, backgrounds and clear logos to the artwork Plex already 
 
 ---
 
+> **This project is retired and the repository is archived.** It doesn't do what it was built for, and it won't be developed further.
+>
+> Plex fills the Poster, Background, Logo and Square Art lists under Edit from the primary provider in the agent and never asks an additional provider for its images. An additional provider only gets to fill a slot the primary left empty, with a single image. So this provider could never put fanart.tv's artwork in front of you to choose from.
+>
+> fanart.tv is being built into [TVmaze-Provider](https://github.com/o51r15/TVmaze-Provider) and [TheTVDB-Provider](https://github.com/o51r15/TheTVDB-Provider) instead, as an optional `FANART_API_KEY`, so its artwork comes from the primary and shows up in those lists. A test build of the TVmaze one has already worked in Plex. Use one of those once it's released, and remove this provider from your agents.
+>
+> The rest of this README describes the last release, 1.0.1, as it was.
+
 ## This one is set up differently
 
 My other providers ([TheTVDB-Provider](https://github.com/o51r15/TheTVDB-Provider), [TVmaze-Provider](https://github.com/o51r15/TVmaze-Provider)) are primary providers. You make an agent, set the provider as Primary, and it supplies everything.
